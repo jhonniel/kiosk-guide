@@ -7,10 +7,11 @@ import { kioskSyncFetch } from "@/lib/kiosk-sync-fetch";
 const REFRESH_MS = 15 * 60 * 1000;
 
 /** Current Camiguin weather; keeps the last reading if a refresh fails, null until the first one arrives. */
-export function useCamiguinWeather(): KioskWeather | null {
+export function useCamiguinWeather(enabled = true): KioskWeather | null {
   const [weather, setWeather] = useState<KioskWeather | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
 
     const load = async () => {
@@ -30,7 +31,7 @@ export function useCamiguinWeather(): KioskWeather | null {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [enabled]);
 
-  return weather;
+  return enabled ? weather : null;
 }

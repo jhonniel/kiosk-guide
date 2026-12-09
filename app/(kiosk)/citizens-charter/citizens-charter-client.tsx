@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { KioskBackButton } from "@/components/kiosk/kiosk-back-button";
 import type { CharterPdfContentsSection } from "@/components/kiosk/charter-pdf-viewer";
@@ -8,7 +8,6 @@ import QRCode from "qrcode";
 import {
   Briefcase,
   Building2,
-  CheckCircle2,
   ChevronRight,
   Clock,
   FileText,
@@ -18,7 +17,6 @@ import {
   LayoutGrid,
   ListChecks,
   Loader2,
-  Mail,
   QrCode,
   Search,
   Signpost,
@@ -26,7 +24,6 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { toast } from "sonner";
 import { kioskDateTimeReserveClass } from "@/components/kiosk/date-time-widget";
 import { KioskBrandLogos } from "@/components/kiosk/kiosk-brand-logos";
 import { KioskFitPanel } from "@/components/kiosk/kiosk-fit-panel";
@@ -40,8 +37,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useKiosk } from "@/hooks/use-kiosk";
 import { logVisitor } from "@/features/kiosk/actions";
 import {
@@ -50,12 +45,22 @@ import {
 } from "@/features/kiosk/charter-quick-start";
 import { getKioskSessionId } from "@/features/kiosk/visit-tracking";
 import { formatPeso, totalCharterFees } from "@/features/citizens-charter/fees";
-import { getBoolSetting } from "@/features/settings/settings-helpers";
+import {
+  CHARTER_TRANSACTION_LABELS,
+  charterAudience,
+  charterClassificationLabel,
+  charterClassificationTone,
+  charterDescription,
+  charterTransactionCodes,
+  charterTransactionText,
+  shortenCharterText,
+  type CharterClassificationTone,
+} from "@/features/citizens-charter/display-text";
 import { useQuickStartVisits } from "@/components/kiosk/quick-start-visit-provider";
 import { pickLang, t, type Language } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import { kioskSyncFetch } from "@/lib/kiosk-sync-fetch";
-import { getKioskPublicOrigin, resolveKioskPublicFileUrl } from "@/lib/kiosk-sync-url";
+import { resolveKioskPublicFileUrl } from "@/lib/kiosk-sync-url";
 import type {
   CharterEditionView,
   CharterOfficeView,
@@ -215,6 +220,7 @@ export function CitizensCharterClient({ edition }: CitizensCharterClientProps) {
   const { language } = useKiosk();
   const { recordVisit } = useQuickStartVisits();
   const [view, setView] = useState<CharterView>("overview");
+  const [overviewPdfOpen, setOverviewPdfOpen] = useState(false);
   const [browseMode, setBrowseMode] = useState<BrowseMode>("category");
   const [query, setQuery] = useState("");
   const [activeTopicId, setActiveTopicId] = useState<CharterCoreTopicId>("pledge");
@@ -459,6 +465,7 @@ export function CitizensCharterClient({ edition }: CitizensCharterClientProps) {
               activeTopic={activeTopic}
               onSelectTopic={setActiveTopicId}
               onBrowse={() => setView("browse")}
+              onViewPdf={() => setOverviewPdfOpen(true)}
             />
           </div>
         ) : (
@@ -517,6 +524,11 @@ export function CitizensCharterClient({ edition }: CitizensCharterClientProps) {
           onCloseService={closeService}
         />
       )}
+
+      {/* Rendered here, beside the office pop-up, so it opens above the date and time cards too. */}
+      {overviewPdfOpen ? (
+        <CharterPdfDialog edition={edition} onClose={() => setOverviewPdfOpen(false)} />
+      ) : null}
     </div>
   );
 }
@@ -530,6 +542,7 @@ function OverviewView({
   activeTopic,
   onSelectTopic,
   onBrowse,
+  onViewPdf,
 }: {
   languageBackLabel: string;
   edition: CharterEditionView;
@@ -539,82 +552,21 @@ function OverviewView({
   activeTopic: (typeof CHARTER_CORE_TOPICS)[number];
   onSelectTopic: (id: CharterCoreTopicId) => void;
   onBrowse: () => void;
+  onViewPdf: () => void;
 }) {
   const { language } = useKiosk();
   const { offlineData } = useOffline();
   const settings = offlineData?.settings ?? {};
   const [topicOpen, setTopicOpen] = useState(false);
-  const [emailOpen, setEmailOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
-  const [email, setEmail] = useState("");
-  const [emailSending, setEmailSending] = useState(false);
-  const [emailSent, setEmailSent] = useState(false);
   const [coverLoaded, setCoverLoaded] = useState(false);
   const coverRef = useRef<HTMLImageElement>(null);
-  // Admin → Download Center → "Enable email delivery" also governs emailing the charter.
-  const [emailEnabled, setEmailEnabled] = useState(() => getBoolSetting(settings, "download_email_enabled"));
 
   useEffect(() => {
     if (coverRef.current?.complete) {
       setCoverLoaded(true);
     }
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await kioskSyncFetch(`/api/downloads/delivery-settings?lang=${language}&t=${Date.now()}`, {
-          cache: "no-store",
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as { emailEnabled?: boolean };
-        if (!cancelled && typeof data.emailEnabled === "boolean") setEmailEnabled(data.emailEnabled);
-      } catch {
-        // Offline: keep the setting from the offline bundle.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [language]);
-
-  function openEmailDialog() {
-    if (!emailEnabled) return;
-    setEmail("");
-    setEmailSent(false);
-    setEmailSending(false);
-    setEmailOpen(true);
-  }
-
-  async function handleSendCharterPdf(event: FormEvent) {
-    event.preventDefault();
-    setEmailSending(true);
-    const sendFailedMessage = pickLang(
-      language,
-      "Failed to send email",
-      "Hindi naipadala ang email",
-      "Wala napadala ang email"
-    );
-    try {
-      const res = await kioskSyncFetch("/api/kiosk/citizens-charter/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          lang: language,
-          publicOrigin: getKioskPublicOrigin() || undefined,
-        }),
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(data.error ?? sendFailedMessage);
-      setEmailSent(true);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : sendFailedMessage);
-    } finally {
-      setEmailSending(false);
-    }
-  }
 
   return (
     <div className="charter-overview relative flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent">
@@ -646,7 +598,7 @@ function OverviewView({
       <KioskFitPanel fit="height" className="min-h-0 flex-1" contentClassName="flex min-h-full flex-col self-stretch">
       {/* Classic overview: cover | (equal Browse/QR + topics) */}
       <div className="charter-overview__body relative z-10 flex w-full flex-1 flex-row items-stretch gap-5 px-1 pb-2">
-        <article className="charter-overview__cover flex w-[300px] shrink-0 flex-col rounded-[20px] border-0 bg-white p-3.5 shadow-[0_10px_28px_-16px_rgba(15,35,70,0.32)] ring-0 lg:w-[320px]">
+        <article className="charter-overview__cover flex shrink-0 flex-col rounded-[20px] border-0 bg-white p-3.5 shadow-[0_10px_28px_-16px_rgba(15,35,70,0.32)] ring-0">
           <div className="charter-overview__cover-image relative min-h-[320px] flex-1 overflow-hidden rounded-[16px] bg-[#0b3d6e]">
             {!coverLoaded ? (
               <div
@@ -677,45 +629,21 @@ function OverviewView({
               <KioskBrandLogos settings={settings} variant="cover" />
             </div>
           </div>
-          <div className="mt-3 shrink-0 text-center">
-            <h2 className="text-[17px] font-extrabold text-kiosk-navy">{editionLabel}</h2>
-            <p className="mt-0.5 text-[13px] text-slate-500">
-              {pickLang(
-                language,
-                "Complete Citizens' Charter",
-                "Kumpletong Citizens' Charter",
-                "Kompletong Citizens' Charter"
-              )}
-            </p>
-            {edition.pdfUrl && emailEnabled ? (
-              <button
-                type="button"
-                onClick={openEmailDialog}
-                className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#e8eef6] text-[13px] font-semibold text-kiosk-navy transition hover:bg-[#dce5f1]"
-              >
-                <FileText className="h-4 w-4 text-slate-500" />
-                <span>{pickLang(language, "PDF Document", "Dokumentong PDF", "Dokumento nga PDF")}</span>
-                <span className="font-normal text-slate-300">|</span>
-                <span className="font-medium text-slate-500">5.3 MB</span>
-              </button>
-            ) : edition.pdfUrl ? (
-              <div className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#f1f5f9] text-[13px] font-semibold text-slate-500">
-                <FileText className="h-4 w-4 text-slate-400" />
-                <span>{pickLang(language, "PDF Document", "Dokumentong PDF", "Dokumento nga PDF")}</span>
-                <span className="font-normal text-slate-300">|</span>
-                <span className="font-medium text-slate-400">5.3 MB</span>
-              </div>
-            ) : null}
-          </div>
         </article>
 
         <div className="charter-overview__main flex min-w-0 flex-1 flex-col gap-4">
-          {/* Browse + QR share equal natural height (not stretched sparse) */}
-          <div className="charter-overview__cards grid shrink-0 grid-rows-2 gap-4">
+          {/* The cards share all the height above the topics: the shorter ones grow first, up to a cap,
+              and none shrinks below its content. */}
+          <div
+            className={cn(
+              "charter-overview__cards flex flex-1 flex-col gap-4",
+              edition.pdfUrl && "charter-overview__cards--three"
+            )}
+          >
             <button
               type="button"
               onClick={onBrowse}
-              className="charter-overview__card flex h-full min-h-[9.5rem] items-center gap-6 rounded-[22px] border-0 bg-white px-6 py-5 text-left shadow-[0_8px_24px_-16px_rgba(15,35,70,0.28)] ring-0 transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.995]"
+              className="charter-overview__card flex max-h-[18rem] flex-1 items-center gap-6 rounded-[22px] border-0 bg-white px-6 py-5 text-left shadow-[0_8px_24px_-16px_rgba(15,35,70,0.28)] ring-0 transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.995]"
             >
               <span className="charter-overview__card-icon flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-[#0d9488] text-white">
                 <Landmark className="h-1/2 w-1/2" strokeWidth={2} />
@@ -743,7 +671,7 @@ function OverviewView({
               </span>
             </button>
 
-            <div className="charter-overview__card flex h-full min-h-[9.5rem] items-center gap-6 rounded-[22px] border-0 bg-white px-6 py-5 shadow-[0_8px_24px_-16px_rgba(15,35,70,0.2)] outline outline-2 outline-dashed outline-[#14b8a6] ring-0">
+            <div className="charter-overview__card flex max-h-[18rem] flex-1 items-center gap-6 rounded-[22px] border-0 bg-white px-6 py-5 shadow-[0_8px_24px_-16px_rgba(15,35,70,0.2)] outline outline-2 outline-dashed outline-[#14b8a6] ring-0">
               <div className="flex min-w-0 flex-1 items-center gap-6">
                 <span className="charter-overview__card-icon flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-[#7c3aed] text-white">
                   <QrCode className="h-1/2 w-1/2" strokeWidth={2} />
@@ -798,6 +726,34 @@ function OverviewView({
                 ) : null}
               </div>
             </div>
+
+            {edition.pdfUrl ? (
+              <button
+                type="button"
+                onClick={onViewPdf}
+                className="charter-overview__card flex max-h-[18rem] flex-1 items-center gap-6 rounded-[22px] border-0 bg-white px-6 py-5 text-left shadow-[0_8px_24px_-16px_rgba(15,35,70,0.28)] ring-0 transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.995]"
+              >
+                <span className="charter-overview__card-icon flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-[#2563eb] text-white">
+                  <FileText className="h-1/2 w-1/2" strokeWidth={2} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="charter-overview__card-title text-[1.5rem] leading-tight font-extrabold text-kiosk-navy lg:text-[1.75rem]">
+                    {pickLang(language, "View in PDF", "Tingnan sa PDF", "Tan-awa sa PDF")}
+                  </h2>
+                  <p className="charter-overview__card-text mt-2 text-base leading-snug text-slate-500 lg:text-lg">
+                    {pickLang(
+                      language,
+                      `Read the complete ${edition.year} Citizens' Charter on this screen, page by page.`,
+                      `Basahin ang kumpletong ${edition.year} Citizens' Charter sa screen na ito, pahina-pahina.`,
+                      `Basaha ang kompletong ${edition.year} Citizens' Charter niining screen, matag panid.`
+                    )}
+                  </p>
+                </div>
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#eef2f7] text-slate-500">
+                  <ChevronRight className="h-6 w-6" />
+                </span>
+              </button>
+            ) : null}
           </div>
 
           <div className="charter-overview__footer mt-auto flex shrink-0 items-stretch gap-3.5">
@@ -976,103 +932,51 @@ function OverviewView({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={emailOpen} onOpenChange={setEmailOpen}>
-        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
-          <DialogHeader className="gap-1 border-b border-gray-100 bg-kiosk-bg px-6 py-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-kiosk-navy text-white">
-                <Mail className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <DialogTitle className="text-kiosk-navy">
-                  {pickLang(language, "Send via Email", "Ipadala sa Email", "Ipadala sa Email")}
-                </DialogTitle>
-                <DialogDescription className="mt-0.5 text-xs break-words">
-                  {editionLabel} · Citizens&apos; Charter PDF
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
+    </div>
+  );
+}
 
-          <div className="px-6 py-5">
-            {emailSent ? (
-              <div className="flex flex-col items-center gap-3 py-2 text-center">
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50">
-                  <CheckCircle2 className="h-8 w-8 text-kiosk-green" />
-                </span>
-                <p className="text-sm font-semibold text-kiosk-navy">
-                  {pickLang(
-                    language,
-                    "Email sent!",
-                    "Naipadala na ang email!",
-                    "Napadala na ang email!"
-                  )}
-                </p>
-                <p className="max-w-xs text-xs leading-relaxed text-gray-500">
-                  {pickLang(
-                    language,
-                    `Your PDF is on its way to ${email}. It may take a few minutes to arrive — please check your Inbox and Spam/Junk folder.`,
-                    `Ipinapadala na ang PDF sa ${email}. Maaaring tumagal ng ilang minuto bago ito dumating — tingnan ang iyong Inbox at Spam/Junk folder.`,
-                    `Gipadala na ang PDF sa ${email}. Mahimong molungtad ug pipila ka minuto una kini moabot — tan-awa ang imong Inbox ug Spam/Junk folder.`
-                  )}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="mt-1"
-                  onClick={() => setEmailOpen(false)}
-                >
-                  {pickLang(language, "Done", "Tapos na", "Human na")}
-                </Button>
-              </div>
-            ) : (
-              <form onSubmit={handleSendCharterPdf} className="space-y-4">
-                <div>
-                  <Label htmlFor="charter-pdf-email" className="text-xs font-semibold text-gray-700">
-                    {pickLang(language, "Email address", "Email address", "Email address")}
-                  </Label>
-                  <Input
-                    id="charter-pdf-email"
-                    type="email"
-                    required
-                    autoFocus
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="you@example.com"
-                    className="mt-1.5 h-11"
-                  />
-                  <p className="mt-1.5 text-xs text-gray-500">
-                    {pickLang(
-                      language,
-                      "The Citizens' Charter PDF will be sent as an attachment.",
-                      "Ipapadala ang Citizens' Charter PDF bilang attachment.",
-                      "Ipadala ang Citizens' Charter PDF isip attachment sa imong email."
-                    )}
-                  </p>
-                </div>
-                <Button
-                  type="submit"
-                  disabled={emailSending}
-                  className="h-11 w-full bg-kiosk-navy font-semibold hover:bg-kiosk-navy/90"
-                >
-                  {emailSending ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      {pickLang(language, "Sending…", "Ipinapadala…", "Ginapadala…")}
-                    </>
-                  ) : (
-                    <>
-                      <Mail className="mr-2 h-4 w-4" />
-                      {pickLang(language, "Send PDF", "Ipadala ang PDF", "Ipadala ang PDF")}
-                    </>
-                  )}
-                </Button>
-              </form>
-            )}
+/** The complete charter PDF in the on-screen reader, opened from the overview and from an office pop-up. */
+function CharterPdfDialog({
+  edition,
+  onClose,
+}: {
+  edition: CharterEditionView;
+  onClose: () => void;
+}) {
+  const { language } = useKiosk();
+  const pdfSrc = edition.pdfUrl ? charterPdfPublicUrl() : "";
+  const pdfContents = useMemo(() => charterPdfContents(edition.offices), [edition.offices]);
+
+  if (!pdfSrc) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-kiosk-navy/80 p-3 backdrop-blur-sm sm:p-5"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Citizens' Charter PDF"
+    >
+      <div className="flex h-[min(94vh,960px)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-5">
+          <div className="min-w-0">
+            <p className="text-sm font-extrabold break-words text-kiosk-navy">
+              {edition.title || "Citizens' Charter"}
+            </p>
+            <p className="text-xs break-words text-slate-500">
+              {edition.year}
+              {edition.editionLabel ? ` · ${edition.editionLabel}` : ""} ·{" "}
+              {pickLang(language, "Full PDF", "Buong PDF", "Tibuok PDF")}
+            </p>
           </div>
-        </DialogContent>
-      </Dialog>
+          <CharterCloseButton
+            onClick={onClose}
+            size="md"
+            ariaLabel={pickLang(language, "Close PDF", "Isara ang PDF", "Isira ang PDF")}
+          />
+        </header>
+        <CharterPdfViewer src={pdfSrc} contents={pdfContents} />
+      </div>
     </div>
   );
 }
@@ -1212,7 +1116,7 @@ function BrowseView({
                   className="charter-browse__card kiosk-hover-lift flex min-h-[14rem] flex-col justify-between rounded-[20px] bg-white p-6 text-left shadow-[0_10px_28px_-18px_rgba(15,35,70,0.35)]"
                 >
                   <div className="flex items-start gap-5">
-                    <Icon className="charter-browse__card-icon h-24 w-24 shrink-0" />
+                    <Icon className="charter-browse__card-icon h-24 w-24 shrink-0 drop-shadow-[0_8px_12px_rgba(15,35,70,0.16)]" />
                     <h3
                       className={cn(
                         "charter-browse__card-title pt-2 text-xl leading-snug font-extrabold tracking-wide uppercase",
@@ -1256,18 +1160,7 @@ function BrowseView({
                   className="charter-browse__card kiosk-hover-lift flex min-h-[14rem] flex-col justify-between rounded-[20px] bg-white p-6 text-left shadow-[0_10px_28px_-18px_rgba(15,35,70,0.35)]"
                 >
                   <div className="flex items-start gap-5">
-                    {theme ? (
-                      <Icon className="charter-browse__card-icon h-24 w-24 shrink-0" />
-                    ) : (
-                      <span
-                        className={cn(
-                          "charter-browse__card-icon flex h-24 w-24 shrink-0 items-center justify-center rounded-full text-white shadow-sm",
-                          "bg-kiosk-navy"
-                        )}
-                      >
-                        <Icon className="h-11 w-11" />
-                      </span>
-                    )}
+                    <Icon className="charter-browse__card-icon h-24 w-24 shrink-0 drop-shadow-[0_8px_12px_rgba(15,35,70,0.16)]" />
                     <h3
                       className={cn(
                         "charter-browse__card-title pt-2 text-xl leading-snug font-extrabold tracking-wide uppercase",
@@ -1801,11 +1694,42 @@ function totalProcessingTime(service: CharterServiceView, language: Language) {
   return seeStepsLabel(language);
 }
 
+/** Longest "For whom" text the office summary tile shows; the service details keep the full wording. */
+const OFFICE_AUDIENCE_MAX = 72;
+
+/** Who the office serves, from the first service that states it in a complete phrase. */
+function officeAudience(services: CharterServiceView[], language: Language) {
+  const audiences = services.map((service) => charterAudience(service.whoMayAvail)).filter(Boolean);
+  // A phrase that starts mid-sentence or ends in a full stop is the tail of a longer one.
+  const audience =
+    audiences.find((text) => /^[A-Z0-9]/.test(text) && !text.endsWith(".")) ??
+    audiences.find((text) => /^[A-Z0-9]/.test(text)) ??
+    audiences[0];
+  if (!audience) {
+    return pickLang(language, "Clients and citizens", "Mga kliyente at mamamayan", "Mga kliyente ug lungsoranon");
+  }
+  return shortenCharterText(audience, OFFICE_AUDIENCE_MAX);
+}
+
+const CLASSIFICATION_CHIP: Record<CharterClassificationTone, string> = {
+  simple: "bg-emerald-100 text-emerald-800",
+  complex: "bg-amber-100 text-amber-800",
+  technical: "bg-rose-100 text-rose-800",
+  neutral: "bg-slate-100 text-slate-700",
+};
+
+const SERVICE_CHIP = "inline-flex items-center rounded-full px-2.5 py-1 text-[11px] leading-none font-bold whitespace-nowrap";
+
 function officeBlurb(office: CharterOfficeView, language: Language) {
-  const first = office.categories[0]?.services[0];
-  if (first?.description) return first.description;
-  if (first?.whoMayAvail) {
-    const audience = first.whoMayAvail.toLowerCase();
+  const services = office.categories.flatMap((category) => category.services);
+  for (const service of services) {
+    const description = charterDescription(service.description);
+    if (description) return description;
+  }
+  const first = services[0];
+  const firstAudience = charterAudience(first?.whoMayAvail);
+  if (firstAudience) {
+    const audience = firstAudience.toLowerCase();
     return pickLang(
       language,
       `Services for ${audience}.`,
@@ -1852,16 +1776,12 @@ function OfficeModal({
   const serviceCount = countServices(group);
   const services = group.categories.flatMap((item) => item.services);
   const initials = officeInitials(group.name);
-  const whoMayAvail =
-    services.find((service) => service.whoMayAvail)?.whoMayAvail ||
-    pickLang(language, "Clients and citizens", "Mga kliyente at mamamayan", "Mga kliyente ug lungsoranon");
+  const whoMayAvail = officeAudience(services, language);
   const serviceCountText = (count: number) =>
     count === 1
       ? pickLang(language, "service", "serbisyo", "serbisyo")
       : pickLang(language, "services", "serbisyo", "ka serbisyo");
   const [pdfOpen, setPdfOpen] = useState(false);
-  const pdfSrc = edition.pdfUrl ? charterPdfPublicUrl() : "";
-  const pdfContents = useMemo(() => charterPdfContents(edition.offices), [edition.offices]);
 
   return (
     <div
@@ -1958,7 +1878,7 @@ function OfficeModal({
                   <h2
                     id="charter-office-title"
                     className={cn(
-                      "text-2xl font-extrabold tracking-tight text-kiosk-navy sm:text-[1.75rem]",
+                      "line-clamp-2 text-2xl leading-tight font-extrabold tracking-tight text-kiosk-navy sm:text-[1.75rem]",
                       category ? "mt-2" : "mt-0"
                     )}
                   >
@@ -1980,18 +1900,18 @@ function OfficeModal({
                 <CharterCloseButton onClick={onCloseOffice} />
               </div>
             </div>
-            <p className="mt-4 max-w-4xl text-[15px] leading-relaxed text-slate-600">
+            <p className="mt-3 line-clamp-2 max-w-4xl text-[15px] leading-relaxed text-slate-600">
               {officeBlurb(group, language)}
             </p>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              <div className="flex items-center gap-3 rounded-2xl bg-[#f3f7fb] px-4 py-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#0d9488] shadow-sm">
+            <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)]">
+              <div className="flex min-w-0 items-center gap-3 rounded-2xl bg-[#f3f7fb] px-4 py-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#0d9488] shadow-sm">
                   <FileText className="h-5 w-5" />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-extrabold text-kiosk-navy">
-                    {serviceCount} {pickLang(language, "services", "serbisyo", "ka serbisyo")}
+                    {serviceCount} {serviceCountText(serviceCount)}
                   </p>
                   <p className="text-xs text-slate-500">
                     {pickLang(
@@ -2003,22 +1923,24 @@ function OfficeModal({
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3 rounded-2xl bg-[#f3f7fb] px-4 py-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#0d9488] shadow-sm">
+              <div className="flex min-w-0 items-center gap-3 rounded-2xl bg-[#f3f7fb] px-4 py-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#0d9488] shadow-sm">
                   <UserPlus className="h-5 w-5" />
                 </span>
-                <div>
-                  <p className="text-sm font-extrabold break-words text-kiosk-navy">{whoMayAvail}</p>
+                <div className="min-w-0">
+                  <p className="line-clamp-2 text-sm leading-snug font-extrabold break-words text-kiosk-navy">
+                    {whoMayAvail}
+                  </p>
                   <p className="text-xs text-slate-500">
                     {pickLang(language, "For whom", "Para kanino", "Para kang kinsa")}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3 rounded-2xl bg-[#f3f7fb] px-4 py-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#0d9488] shadow-sm">
+              <div className="flex min-w-0 items-center gap-3 rounded-2xl bg-[#f3f7fb] px-4 py-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#0d9488] shadow-sm">
                   <ListChecks className="h-5 w-5" />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-extrabold text-kiosk-navy">
                     {pickLang(
                       language,
@@ -2060,7 +1982,10 @@ function OfficeModal({
             </div>
 
             <div className="kiosk-stagger grid gap-3 sm:grid-cols-2">
-              {services.map((service, index) => (
+              {services.map((service, index) => {
+                const classification = charterClassificationLabel(service.classification);
+                const transactionCodes = charterTransactionCodes(service.typeOfTransaction);
+                return (
                 <button
                   key={service.id}
                   type="button"
@@ -2077,22 +2002,37 @@ function OfficeModal({
                       {String(index + 1).padStart(2, "0")}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] leading-snug font-extrabold text-kiosk-navy">
+                      <p className="line-clamp-3 text-[15px] leading-snug font-extrabold break-words text-kiosk-navy">
                         {service.name}
                       </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {service.classification ? (
-                          <span className="max-w-full rounded-full bg-[#ccfbf1] px-2 py-0.5 text-[10px] font-bold break-words text-[#0f766e]">
-                            {service.classification}
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        {classification ? (
+                          <span
+                            className={cn(
+                              SERVICE_CHIP,
+                              CLASSIFICATION_CHIP[charterClassificationTone(service.classification)]
+                            )}
+                          >
+                            {classification}
                           </span>
                         ) : null}
-                        {service.typeOfTransaction ? (
-                          <span className="max-w-[14rem] rounded-full bg-[#ccfbf1] px-2 py-0.5 text-[10px] font-bold break-words text-[#0f766e]">
-                            {service.typeOfTransaction}
+                        {transactionCodes.map((code) => (
+                          <span
+                            key={code}
+                            className={cn(SERVICE_CHIP, "bg-[#e0e9f5] text-[#1e3a6e]")}
+                            title={CHARTER_TRANSACTION_LABELS[code].full}
+                          >
+                            {code} ·{" "}
+                            {pickLang(
+                              language,
+                              CHARTER_TRANSACTION_LABELS[code].en,
+                              CHARTER_TRANSACTION_LABELS[code].fil,
+                              CHARTER_TRANSACTION_LABELS[code].bis
+                            )}
                           </span>
-                        ) : null}
+                        ))}
                         {service.pageNumber != null ? (
-                          <span className="rounded-full bg-[#ccfbf1] px-2 py-0.5 text-[10px] font-bold text-[#0f766e]">
+                          <span className={cn(SERVICE_CHIP, "bg-[#ccfbf1] text-[#0f766e]")}>
                             {pickLang(
                               language,
                               `Charter p. ${service.pageNumber}`,
@@ -2105,40 +2045,46 @@ function OfficeModal({
                     </div>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-2 gap-2">
-                    <div className="rounded-xl bg-[#eef4fa] px-3 py-2.5">
+                  {/* mt-auto: the fee and time tiles line up along the bottom of each row of cards. */}
+                  <div className="mt-auto grid w-full grid-cols-2 gap-2 pt-4">
+                    <div className="min-w-0 rounded-xl bg-[#eef4fa] px-3 py-2.5">
                       <p className="flex items-center gap-1 text-[9px] font-bold tracking-[0.12em] text-slate-500 uppercase">
-                        <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white text-[9px] font-black text-[#0d9488]">
+                        <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-white text-[9px] font-black text-[#0d9488]">
                           ₱
                         </span>
-                        {pickLang(
-                          language,
-                          "Total Published Fee",
-                          "Kabuuang Nakalathalang Bayarin",
-                          "Kinatibuk-ang Gipatik nga Bayranan"
-                        )}
+                        <span className="min-w-0 break-words">
+                          {pickLang(
+                            language,
+                            "Total Published Fee",
+                            "Kabuuang Nakalathalang Bayarin",
+                            "Kinatibuk-ang Gipatik nga Bayranan"
+                          )}
+                        </span>
                       </p>
-                      <p className="mt-1 text-sm font-bold text-kiosk-navy">
+                      <p className="mt-1 line-clamp-2 text-sm leading-snug font-bold break-words text-kiosk-navy">
                         {totalPublishedFee(service, language)}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-[#eef4fa] px-3 py-2.5">
+                    <div className="min-w-0 rounded-xl bg-[#eef4fa] px-3 py-2.5">
                       <p className="flex items-center gap-1 text-[9px] font-bold tracking-[0.12em] text-slate-500 uppercase">
-                        <Clock className="h-3.5 w-3.5 text-[#0d9488]" />
-                        {pickLang(
-                          language,
-                          "Total Processing Time",
-                          "Kabuuang Tagal ng Pagproseso",
-                          "Kinatibuk-ang Gidugayon sa Pagproseso"
-                        )}
+                        <Clock className="h-3.5 w-3.5 shrink-0 text-[#0d9488]" />
+                        <span className="min-w-0 break-words">
+                          {pickLang(
+                            language,
+                            "Total Processing Time",
+                            "Kabuuang Tagal ng Pagproseso",
+                            "Kinatibuk-ang Gidugayon sa Pagproseso"
+                          )}
+                        </span>
                       </p>
-                      <p className="mt-1 text-sm font-bold text-kiosk-navy">
+                      <p className="mt-1 line-clamp-2 text-sm leading-snug font-bold break-words text-kiosk-navy">
                         {totalProcessingTime(service, language)}
                       </p>
                     </div>
                   </div>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </ScrollFadeContainer>
         </div>
@@ -2153,39 +2099,7 @@ function OfficeModal({
         />
       )}
 
-      {pdfOpen && pdfSrc ? (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-kiosk-navy/80 p-3 backdrop-blur-sm sm:p-5"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Citizens' Charter PDF"
-          onClick={() => setPdfOpen(false)}
-        >
-          <div
-            className="flex h-[min(94vh,960px)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-5">
-              <div className="min-w-0">
-                <p className="text-sm font-extrabold break-words text-kiosk-navy">
-                  {edition.title || "Citizens' Charter"}
-                </p>
-                <p className="text-xs break-words text-slate-500">
-                  {edition.year}
-                  {edition.editionLabel ? ` · ${edition.editionLabel}` : ""} ·{" "}
-                  {pickLang(language, "Full PDF", "Buong PDF", "Tibuok PDF")}
-                </p>
-              </div>
-              <CharterCloseButton
-                onClick={() => setPdfOpen(false)}
-                size="md"
-                ariaLabel={pickLang(language, "Close PDF", "Isara ang PDF", "Isira ang PDF")}
-              />
-            </header>
-            <CharterPdfViewer src={pdfSrc} contents={pdfContents} />
-          </div>
-        </div>
-      ) : null}
+      {pdfOpen ? <CharterPdfDialog edition={edition} onClose={() => setPdfOpen(false)} /> : null}
     </div>
   );
 }
@@ -2212,14 +2126,17 @@ function ServiceDetailModal({
         pickLang(language, "Office or Division:", "Opisina o Dibisyon:", "Opisina o Dibisyon:"),
         service.officeOrDivision,
       ],
-      [pickLang(language, "Classification:", "Klasipikasyon:", "Klasipikasyon:"), service.classification],
+      [
+        pickLang(language, "Classification:", "Klasipikasyon:", "Klasipikasyon:"),
+        charterClassificationLabel(service.classification),
+      ],
       [
         pickLang(language, "Type of Transaction:", "Uri ng Transaksyon:", "Matang sa Transaksyon:"),
-        service.typeOfTransaction,
+        charterTransactionText(service.typeOfTransaction),
       ],
       [
         pickLang(language, "Who may avail:", "Sino ang maaaring mag-avail:", "Kinsa ang mahimong maka-avail:"),
-        service.whoMayAvail,
+        charterAudience(service.whoMayAvail),
       ],
     ] as const
   ).filter(([, value]) => Boolean(value));
@@ -2276,7 +2193,9 @@ function ServiceDetailModal({
         >
           <div className="space-y-4">
           {service.description && (
-            <p className="text-sm leading-relaxed text-gray-700">{service.description}</p>
+            <p className="text-sm leading-relaxed text-gray-700">
+              {charterDescription(service.description) ?? service.description}
+            </p>
           )}
 
           {metaRows.length > 0 && (

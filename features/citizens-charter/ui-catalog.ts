@@ -1,18 +1,14 @@
 import type { ComponentType, SVGProps } from "react";
-import {
-  Building2,
-  Eye,
-  HandHeart,
-  Landmark,
-  LayoutGrid,
-  Shield,
-  Target,
-} from "lucide-react";
+import { Eye, HandHeart, Shield, Target } from "lucide-react";
 import {
   AgricultureServicesIcon,
   BusinessProcurementIcon,
   EngineeringServicesIcon,
+  GeneralOfficeIcon,
+  GovernanceOfficeIcon,
   HealthServicesIcon,
+  InformationOfficeIcon,
+  LegalOfficeIcon,
   SocialWelfareIcon,
   TourismServicesIcon,
   TreasuryPaymentsIcon,
@@ -321,12 +317,12 @@ export const CHARTER_SCENIC_IMAGE = "/images/tourism/tourism-mt-hibok-hibok.png"
 /** Kiosk cover: scenic + title art only (no embedded seals); system logo overlaid in UI. */
 export const CHARTER_COVER_IMAGE = "/images/citizens-charter/charter-cover-2026-kiosk.png?v=2";
 
+/** Badge icon for an office card: its service category, or a navy badge for other offices. */
 export function officeThemeIcon(name: string): CharterCategoryIcon {
   const category = categoryForOffice(name);
   if (category) return category.icon;
-  if (/governor|administrator|planning|sanggunian|records|legal|attorney/i.test(name)) {
-    return Landmark;
-  }
-  if (/information|communication/i.test(name)) return LayoutGrid;
-  return Building2;
+  if (/legal|attorney/i.test(name)) return LegalOfficeIcon;
+  if (/governor|administrator|planning|sanggunian|records/i.test(name)) return GovernanceOfficeIcon;
+  if (/information|communication/i.test(name)) return InformationOfficeIcon;
+  return GeneralOfficeIcon;
 }

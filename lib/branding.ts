@@ -2,6 +2,7 @@ import { getSetting } from "@/features/settings/settings-helpers";
 
 export const DEFAULT_LOGO_URL = "/images/branding/logo.png";
 export const DEFAULT_CARING_CAMIGUIN_LOGO_URL = "/images/branding/caring-camiguin.png?v=2";
+export const DEFAULT_ISLE_VISIT_LOGO_URL = "/images/branding/isle-visit-camiguin.png";
 export const DEFAULT_FOOTER_IMAGE_URL = "/images/branding/camiguin-sidebar-landscape.png";
 
 export function resolveBrandingLogoUrl(settings: Record<string, string>) {

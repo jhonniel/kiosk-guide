@@ -383,6 +383,8 @@ type Props = {
   countdownSeconds: number;
   events: Event[];
   announcements: Announcement[];
+  /** Same admin switch as the top-bar weather card. Off unless enabled. */
+  weatherEnabled?: boolean;
 };
 
 export function KioskIdleAttract({
@@ -393,10 +395,11 @@ export function KioskIdleAttract({
   countdownSeconds,
   events,
   announcements,
+  weatherEnabled = false,
 }: Props) {
   const { language: liveLanguage } = useKiosk();
   const language = liveLanguage || languageProp;
-  const weather = useCamiguinWeather();
+  const weather = useCamiguinWeather(weatherEnabled);
   const router = useRouter();
   const pathname = usePathname();
   const [phase, setPhase] = useState<AttractPhase>("watching");
@@ -871,7 +874,7 @@ export function KioskIdleAttract({
                 transitionDelay: videoShown && !isExiting ? "80ms" : "0ms",
               }}
             >
-              {weather ? <IdleWeather weather={weather} language={language} /> : null}
+              {weatherEnabled && weather ? <IdleWeather weather={weather} language={language} /> : null}
               <p className="text-8xl font-medium tracking-tight text-white tabular-nums drop-shadow-[0_2px_16px_rgba(0,0,0,0.45)]">
                 {format(now, "h:mm:ss a")}
               </p>

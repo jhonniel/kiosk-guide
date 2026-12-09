@@ -26,12 +26,18 @@ function KioskLayoutInner({ children }: KioskLayoutClientProps) {
   const idleSeconds = getNumberSetting(settings, "promo_idle_seconds", 60);
   const countdownSeconds = getNumberSetting(settings, "promo_countdown_seconds", 10);
   const offlineAutoZoom = getBoolSetting(settings, "kiosk_auto_zoom_enabled");
+  const offlineWeather = getBoolSetting(settings, "weather_widget_enabled");
   // Live admin value wins over possibly stale IndexedDB / HTTP-cached offline bundles.
   const [autoZoomEnabled, setAutoZoomEnabled] = useState(offlineAutoZoom);
+  const [weatherEnabled, setWeatherEnabled] = useState(offlineWeather);
 
   useEffect(() => {
     setAutoZoomEnabled(offlineAutoZoom);
   }, [offlineAutoZoom]);
+
+  useEffect(() => {
+    setWeatherEnabled(offlineWeather);
+  }, [offlineWeather]);
 
   useEffect(() => {
     return scheduleWhenIdle(() => preloadMapChunk(), 5000);
@@ -46,9 +52,16 @@ function KioskLayoutInner({ children }: KioskLayoutClientProps) {
           cache: "no-store",
         });
         if (!res.ok) return;
-        const json = (await res.json()) as { autoZoomEnabled?: boolean };
-        if (!cancelled && typeof json.autoZoomEnabled === "boolean") {
+        const json = (await res.json()) as {
+          autoZoomEnabled?: boolean;
+          weatherWidgetEnabled?: boolean;
+        };
+        if (cancelled) return;
+        if (typeof json.autoZoomEnabled === "boolean") {
           setAutoZoomEnabled(json.autoZoomEnabled);
+        }
+        if (typeof json.weatherWidgetEnabled === "boolean") {
+          setWeatherEnabled(json.weatherWidgetEnabled);
         }
       } catch {
         // Keep offline/bundle value when the live endpoint is unavailable.
@@ -73,6 +86,7 @@ function KioskLayoutInner({ children }: KioskLayoutClientProps) {
     >
       <KioskShell
         autoZoomEnabled={autoZoomEnabled}
+        weatherEnabled={weatherEnabled}
         sidebar={
           <Sidebar
             language={language}
@@ -92,6 +106,7 @@ function KioskLayoutInner({ children }: KioskLayoutClientProps) {
         countdownSeconds={countdownSeconds > 0 ? countdownSeconds : 10}
         events={data.events ?? []}
         announcements={data.announcements ?? []}
+        weatherEnabled={weatherEnabled}
       />
     </QuickStartVisitProvider>
   );

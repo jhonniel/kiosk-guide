@@ -13,6 +13,7 @@ function settingsResponse(settings: Record<string, string>) {
     {
       autoZoomEnabled: getBoolSetting(settings, "kiosk_auto_zoom_enabled"),
       cameraTrackingEnabled: getBoolSetting(settings, "kiosk_camera_tracking_enabled"),
+      weatherWidgetEnabled: getBoolSetting(settings, "weather_widget_enabled"),
     },
     { headers }
   );

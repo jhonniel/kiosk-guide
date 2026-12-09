@@ -284,11 +284,6 @@ export const BISAYA_FAQS: Array<{ questionBis: string; answerBis: string }> = [
       "Ang mga opisina sa Provincial Capitol kasagarang abli Lunes hangtod Biyernes, 8:00 AM hangtod 5:00 PM (gawas sa holiday). Para sa piho nga opisina, tan-awa ang Government Directory o Building Directory niining kiosk.",
   },
   {
-    questionBis: "Unsaon pag-apply og business permit sa Camiguin?",
-    answerBis:
-      "Adto sa Business Permits Office sa Capitol Building (Ground Floor, Room 108) uban ang requirements, o ablihi ang Quick Start / Services → Business Permit niining kiosk. Mahimo usab i-download ang Business Permit Application Form sa Download Center.",
-  },
-  {
     questionBis: "Asa ko makakuha ug cedula?",
     answerBis:
       "Ang cedula ihatag sa Treasurer's Office / Provincial Treasury Department sa Capitol Building (Ground Floor, Room 105). Ablihi ang Services → Cedula / Community Tax niining kiosk, o i-download ang form sa Download Center.",

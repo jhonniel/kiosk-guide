@@ -30,7 +30,7 @@ export const kioskDateTimeWidthClass = "w-[var(--kiosk-datetime-w)]";
 /** Right padding so page headers don't sit under the shell-level date/time widget. */
 export const kioskDateTimeReserveClass = "pr-[var(--kiosk-datetime-w)]";
 
-export function DateTimeWidget() {
+export function DateTimeWidget({ weatherEnabled = false }: { weatherEnabled?: boolean }) {
   const { language } = useKiosk();
   const [now, setNow] = useState<Date | null>(null);
 
@@ -54,7 +54,7 @@ export function DateTimeWidget() {
 
   return (
     <div className={cn("flex w-full items-center justify-end gap-3", kioskDateTimeWidthClass)}>
-      <WeatherWidget />
+      {weatherEnabled ? <WeatherWidget /> : null}
       <div className="kiosk-datetime__date flex h-[4.25rem] shrink-0 items-center gap-3 rounded-2xl bg-white px-5 py-3 shadow-[0_8px_24px_-16px_rgba(15,35,70,0.28)]">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-kiosk-navy/10">
           <Calendar className="h-5 w-5 text-kiosk-navy" />
