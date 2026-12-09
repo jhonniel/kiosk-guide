@@ -24,8 +24,6 @@ export function Sidebar({
   services,
   settings,
 }: SidebarProps) {
-  const govPrefix = getLocalizedSetting(settings, "gov_prefix", language);
-  const govShort = getLocalizedSetting(settings, "gov_short", language);
   const tagline = getLocalizedSetting(settings, "tagline", language);
   const welcome = getLocalizedSetting(settings, "welcome", language);
   const footerTagline = getLocalizedSetting(settings, "footer_tagline", language);
@@ -36,22 +34,14 @@ export function Sidebar({
       <KioskVisitLogger />
 
       <div className="relative z-10 shrink-0 px-5 pt-6">
-        <div className="mb-4 flex items-start gap-3">
+        <div className="mb-4">
           <KioskBrandLogos settings={settings} variant="sidebar" />
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold tracking-[0.14em] text-white/75 uppercase">
-              {govPrefix}
-            </p>
-            <h1 className="kiosk-sidebar__gov text-[26px] leading-none font-extrabold tracking-wide uppercase">
-              {govShort}
-            </h1>
-            <p
-              className="mt-1 text-[19px] leading-none text-[#5fd6c8]"
-              style={{ fontFamily: "var(--font-tagline), cursive" }}
-            >
-              {tagline}
-            </p>
-          </div>
+          <p
+            className="mt-2 text-center text-[19px] leading-none text-[#5fd6c8]"
+            style={{ fontFamily: "var(--font-tagline), cursive" }}
+          >
+            {tagline}
+          </p>
         </div>
 
         <div className="kiosk-sidebar__welcome mb-4">
@@ -83,11 +73,11 @@ export function Sidebar({
         </div>
       </div>
 
-      <div className="kiosk-sidebar__footer relative h-[140px] shrink-0 overflow-hidden">
+      <div className="kiosk-sidebar__footer relative h-[160px] shrink-0 overflow-hidden">
         <SidebarFooterImage src={footerImageUrl} alt={pickLang(language, "Camiguin landscape", "Tanawin ng Camiguin", "Talan-awon sa Camiguin")} />        <div className="absolute inset-0 bg-gradient-to-b from-kiosk-navy via-kiosk-navy/55 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/35 to-transparent" />
         <p
-          className="absolute right-4 bottom-4 left-4 text-xl leading-[1.15] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)]"
+          className="absolute inset-x-3 bottom-3 text-center text-[32px] leading-[1.1] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)]"
           style={{ fontFamily: "var(--font-tagline), cursive" }}
         >
           {footerTagline.split(/(?<=\.)\s+/).filter(Boolean).map((line, index) => (

@@ -191,7 +191,7 @@ export function NewsClient({ announcements }: { announcements: Announcement[] })
                   key={item.id}
                   type="button"
                   onClick={() => openNews(item)}
-                  className="flex w-full shrink-0 items-start gap-3.5 rounded-2xl bg-white p-3.5 text-left shadow-sm ring-1 ring-slate-200/80 transition hover:ring-slate-300"
+                  className="flex min-h-[7rem] w-full flex-1 items-center gap-3.5 rounded-2xl bg-white p-3.5 text-left shadow-sm ring-1 ring-slate-200/80 transition hover:ring-slate-300"
                 >
                   <div className="relative h-[4.75rem] w-[4.75rem] shrink-0 overflow-hidden rounded-xl">
                     <Thumb item={item} sizesHint="76px" />

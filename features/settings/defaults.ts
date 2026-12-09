@@ -46,7 +46,7 @@ export const SETTING_DEFAULTS: Record<string, string> = {
     "Ang kiosk na ito ay nagbibigay ng impormasyon upang madali mong ma-access ang mga serbisyo ng gobyerno at makilala ang Lalawigan ng Camiguin.",
   welcome_bis:
     "Kini nga kiosk naghatag og impormasyon aron dali nimo ma-access ang mga serbisyo sa gobyerno ug makaila sa Probinsya sa Camiguin.",
-  footer_tagline_en: "Connecting People. Building Communities. Developing Camiguin.",
+  footer_tagline_en: "Progress never stop.",
   footer_tagline_fil:
     "Pag-uugnay ng mga Tao. Pagbuo ng mga Komunidad. Pag-unlad ng Camiguin.",
   footer_tagline_bis:
@@ -152,6 +152,7 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   promo_countdown_seconds: "10",
   kiosk_auto_zoom_enabled: "true",
   kiosk_camera_tracking_enabled: "false",
+  weather_widget_enabled: "false",
 };
 
 export function parseJsonArraySetting(value: string | undefined, fallback: string[]): string[] {

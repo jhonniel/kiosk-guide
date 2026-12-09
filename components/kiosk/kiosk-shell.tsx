@@ -22,9 +22,16 @@ interface KioskShellProps {
   children: React.ReactNode;
   /** When false, skip large-screen text bump and click-to-fullscreen. */
   autoZoomEnabled?: boolean;
+  /** Camiguin weather card beside the date and clock. Off unless an admin enables it. */
+  weatherEnabled?: boolean;
 }
 
-export function KioskShell({ sidebar, children, autoZoomEnabled = true }: KioskShellProps) {
+export function KioskShell({
+  sidebar,
+  children,
+  autoZoomEnabled = true,
+  weatherEnabled = false,
+}: KioskShellProps) {
   const pathname = usePathname();
   const isHome = pathname === "/";
   const isCitizensCharter = pathname.startsWith("/citizens-charter");
@@ -52,7 +59,12 @@ export function KioskShell({ sidebar, children, autoZoomEnabled = true }: KioskS
         <OfflineBanner />
         <div className="flex min-h-0 flex-1">
           {sidebar}
-          <main className="kiosk-main-frame relative flex min-w-0 flex-1 flex-col overflow-hidden bg-kiosk-bg [container-type:size]">
+            <main
+              className={cn(
+                "kiosk-main-frame relative flex min-w-0 flex-1 flex-col overflow-hidden bg-kiosk-bg [container-type:size]",
+                !weatherEnabled && "kiosk-weather-off"
+              )}
+            >
             {showScenicBackdrop ? (
               <KioskScenicBackdrop imageUrl={CHARTER_SCENIC_IMAGE} />
             ) : null}
@@ -63,7 +75,7 @@ export function KioskShell({ sidebar, children, autoZoomEnabled = true }: KioskS
                 kioskDateTimeWidthClass
               )}
             >
-              <DateTimeWidget />
+              <DateTimeWidget weatherEnabled={weatherEnabled} />
             </div>
             <div
               className={cn(

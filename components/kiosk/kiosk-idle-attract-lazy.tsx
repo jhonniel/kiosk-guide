@@ -17,6 +17,7 @@ type Props = {
   countdownSeconds: number;
   events: Event[];
   announcements: Announcement[];
+  weatherEnabled?: boolean;
 };
 
 /** Defer idle-attract JS until after first paint so home stays responsive. */

@@ -834,16 +834,6 @@ async function main() {
       sortOrder: 1,
     },
     {
-      questionEn: "How do I apply for a business permit in Camiguin?",
-      questionFil: "Paano mag-apply ng business permit sa Camiguin?",
-      answerEn:
-        "Go to the Business Permits Office at the Capitol Building (Ground Floor, Room 108) with your requirements, or open Quick Start / Services → Business Permit on this kiosk. You can also download the Business Permit Application Form from the Download Center.",
-      answerFil:
-        "Pumunta sa Business Permits Office sa Capitol Building (Ground Floor, Room 108) dala ang mga requirements, o buksan ang Quick Start / Services → Business Permit sa kiosk. Maaari ring i-download ang Business Permit Application Form sa Download Center.",
-      category: "services",
-      sortOrder: 2,
-    },
-    {
       questionEn: "Where can I get a cedula (community tax certificate)?",
       questionFil: "Saan ako makakakuha ng cedula?",
       answerEn:

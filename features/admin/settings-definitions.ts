@@ -312,6 +312,13 @@ export const SETTING_GROUPS: SettingGroupDef[] = [
           "When on, slightly enlarges text on large screens and allows tap-to-enter fullscreen. The kiosk fills the current window. Turn off for default text size and no fullscreen-on-tap.",
       },
       {
+        key: "weather_widget_enabled",
+        label: "Weather widget",
+        type: "boolean",
+        description:
+          "Show the Camiguin weather card beside the date and time, and on the idle screen. Off until an admin turns it on.",
+      },
+      {
         key: "kiosk_camera_tracking_enabled",
         label: "Camera visitor tracking",
         type: "boolean",

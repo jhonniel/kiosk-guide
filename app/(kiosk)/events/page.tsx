@@ -18,14 +18,14 @@ export default function EventsPage() {
       titleEn="Events Calendar"
       titleFil="Kalendaryo ng mga Kaganapan"
       titleBis="Kalendaryo sa mga Kalihokan"
-      descriptionEn="Browse the public schedule. Colors on the calendar match event categories in the timeline."
-      descriptionFil="Tingnan ang pampublikong iskedyul. Ang kulay sa kalendaryo ay tumutugma sa kategorya sa timeline."
-      descriptionBis="Tan-awa ang iskedyul alang sa publiko. Ang kolor sa kalendaryo mohaom sa kategorya sa timeline."
+      descriptionEn="Browse upcoming festivals, programs, and public notices across Camiguin."
+      descriptionFil="Tingnan ang mga paparating na festival, programa, at pampublikong abiso sa Camiguin."
+      descriptionBis="Tan-awa ang umaabot nga festival, programa, ug pahibalo alang sa publiko sa Camiguin."
       bannerMeta={pickLang(
         language,
-        "Public schedule · Tap an event for details",
-        "Pampublikong iskedyul · Pindutin ang kaganapan para sa detalye",
-        "Iskedyul alang sa publiko · Pindota ang kalihokan para sa detalye"
+        "Tap a date or event for the full details",
+        "Pindutin ang petsa o kaganapan para sa buong detalye",
+        "Pindota ang petsa o kalihokan para sa tibuok detalye"
       )}
       fit
     >
