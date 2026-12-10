@@ -45,6 +45,15 @@ export function hasAnyPermission(
   return permissions.some((p) => granted.has(p));
 }
 
+/** Require a logged-in full administrator (the only role allowed to manage users and their access). */
+export async function requireFullAdmin() {
+  const session = await requireAdmin();
+  if (!isFullAdmin(session)) {
+    throw new Error("Forbidden");
+  }
+  return session;
+}
+
 /** Require a logged-in admin with a specific feature permission. */
 export async function requirePermission(permission: AdminPermissionName | string) {
   const session = await requireAdmin();

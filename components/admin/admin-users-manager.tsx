@@ -24,7 +24,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ADMIN_PERMISSIONS, ADMIN_ROLE_NAME } from "@/features/admin/permissions";
+import { ADMIN_PERMISSIONS, ADMIN_ROLE_NAME, ASSIGNABLE_ADMIN_PERMISSIONS } from "@/features/admin/permissions";
 import {
   createAdminUser,
   deleteAdminUser,
@@ -92,7 +92,7 @@ export function AdminUsersManager({ users, currentUserId }: Props) {
       isActive: user.isActive,
       fullAdmin: user.roleName === ADMIN_ROLE_NAME,
       permissions: user.permissions.filter((p) =>
-        ADMIN_PERMISSIONS.some((catalog) => catalog.name === p)
+        ASSIGNABLE_ADMIN_PERMISSIONS.some((catalog) => catalog.name === p)
       ),
     });
     setDialogOpen(true);
@@ -113,7 +113,7 @@ export function AdminUsersManager({ users, currentUserId }: Props) {
   function selectAllPermissions() {
     setForm((prev) => ({
       ...prev,
-      permissions: ADMIN_PERMISSIONS.map((p) => p.name),
+      permissions: ASSIGNABLE_ADMIN_PERMISSIONS.map((p) => p.name),
     }));
   }
 
@@ -346,7 +346,7 @@ export function AdminUsersManager({ users, currentUserId }: Props) {
               <div>
                 <p className="text-sm font-medium text-emerald-900">Full administrator</p>
                 <p className="text-xs text-emerald-800/80">
-                  Access to every admin feature, including user management
+                  Access to every admin feature. Only full administrators can manage users and their access
                 </p>
               </div>
               <Switch
@@ -375,7 +375,7 @@ export function AdminUsersManager({ users, currentUserId }: Props) {
                 </div>
 
                 <div className="grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">
-                  {ADMIN_PERMISSIONS.map((perm) => {
+                  {ASSIGNABLE_ADMIN_PERMISSIONS.map((perm) => {
                     const checked = form.permissions.includes(perm.name);
                     return (
                       <label

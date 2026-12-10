@@ -4,17 +4,17 @@ import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requirePermission } from "@/lib/admin-auth";
+import { requireFullAdmin } from "@/lib/admin-auth";
 import { ensureAdminPermissions } from "@/features/admin/ensure-permissions";
 import {
-  ADMIN_PERMISSIONS,
+  ASSIGNABLE_ADMIN_PERMISSIONS,
   ADMIN_ROLE_NAME,
   type AdminPermissionName,
 } from "@/features/admin/permissions";
 
 type ActionResult = { success: true } | { success: false; error: string };
 
-const permissionNames = ADMIN_PERMISSIONS.map((p) => p.name) as [
+const permissionNames = ASSIGNABLE_ADMIN_PERMISSIONS.map((p) => p.name) as [
   AdminPermissionName,
   ...AdminPermissionName[],
 ];
@@ -31,7 +31,7 @@ const userInputSchema = z.object({
 function actionError(error: unknown, fallback: string): ActionResult {
   const message = error instanceof Error ? error.message : "";
   if (message === "Unauthorized") return { success: false, error: "Your session has ended. Sign in again." };
-  if (message === "Forbidden") return { success: false, error: "You do not have permission to manage users." };
+  if (message === "Forbidden") return { success: false, error: "Only a full administrator can manage users and their access." };
   if (message.startsWith("Select at least one feature") || message.startsWith("Selected features")) {
     return { success: false, error: message };
   }
@@ -60,7 +60,10 @@ async function resolveRoleId(options: {
     throw new Error("Select at least one feature, or enable Full administrator.");
   }
 
-  const selected = catalog.filter((p) => options.permissions.includes(p.name));
+  const assignable = new Set<string>(ASSIGNABLE_ADMIN_PERMISSIONS.map((p) => p.name));
+  const selected = catalog.filter(
+    (p) => assignable.has(p.name) && options.permissions.includes(p.name)
+  );
   if (selected.length === 0) {
     throw new Error("Selected features are invalid.");
   }
@@ -112,7 +115,7 @@ export async function createAdminUser(input: {
   permissions: string[];
 }): Promise<ActionResult> {
   try {
-    await requirePermission("manage_users");
+    await requireFullAdmin();
 
     const parsed = userInputSchema.safeParse({
       ...input,
@@ -178,7 +181,7 @@ export async function updateAdminUser(
   }
 ): Promise<ActionResult> {
   try {
-    const session = await requirePermission("manage_users");
+    const session = await requireFullAdmin();
 
     const parsed = userInputSchema.safeParse(input);
     if (!parsed.success) {
@@ -202,10 +205,10 @@ export async function updateAdminUser(
       if (!parsed.data.isActive) {
         return { success: false, error: "You cannot deactivate your own account" };
       }
-      if (!parsed.data.fullAdmin && !parsed.data.permissions.includes("manage_users")) {
+      if (!parsed.data.fullAdmin) {
         return {
           success: false,
-          error: "You cannot remove your own Users access",
+          error: "You cannot remove your own administrator access",
         };
       }
     }
@@ -274,7 +277,7 @@ export async function updateAdminUser(
 
 export async function deleteAdminUser(userId: string): Promise<ActionResult> {
   try {
-    const session = await requirePermission("manage_users");
+    const session = await requireFullAdmin();
     if (session.user.id === userId) {
       return { success: false, error: "You cannot delete your own account" };
     }

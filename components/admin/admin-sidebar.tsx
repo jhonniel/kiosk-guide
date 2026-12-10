@@ -38,6 +38,8 @@ type NavItem = {
   label: string;
   icon: LucideIcon;
   permission: AdminPermissionName | null;
+  /** Visible to full administrators only, regardless of granted features. */
+  fullAdminOnly?: boolean;
 };
 
 const navGroups: { label: string | null; items: NavItem[] }[] = [
@@ -110,7 +112,7 @@ const navGroups: { label: string | null; items: NavItem[] }[] = [
     label: "System",
     items: [
       { href: "/admin/settings", label: "Settings", icon: Settings, permission: "manage_settings" },
-      { href: "/admin/users", label: "Users", icon: Users, permission: "manage_users" },
+      { href: "/admin/users", label: "Users", icon: Users, permission: "manage_users", fullAdminOnly: true },
     ],
   },
 ];
@@ -133,7 +135,9 @@ export function AdminSidebar({ user }: Props) {
   const groups = navGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.permission || isFullAdmin || granted.has(item.permission)),
+      items: group.items.filter((item) =>
+        item.fullAdminOnly ? isFullAdmin : !item.permission || isFullAdmin || granted.has(item.permission)
+      ),
     }))
     .filter((group) => group.items.length > 0);
 

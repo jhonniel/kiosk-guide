@@ -1,10 +1,10 @@
 import { db } from "@/lib/db";
 import { ensureAdminPermissions } from "@/features/admin/ensure-permissions";
 import { AdminUsersManager } from "@/components/admin/admin-users-manager";
-import { requireAdminPage } from "@/lib/admin-page-auth";
+import { requireFullAdminPage } from "@/lib/admin-page-auth";
 
 export default async function AdminUsersPage() {
-  const session = await requireAdminPage("manage_users");
+  const session = await requireFullAdminPage();
   await ensureAdminPermissions();
 
   const items = await db.user.findMany({

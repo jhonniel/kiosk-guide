@@ -131,6 +131,16 @@ export const ADMIN_PERMISSIONS = [
 
 export type AdminPermissionName = (typeof ADMIN_PERMISSIONS)[number]["name"];
 
+/**
+ * Managing users and their access is reserved for full administrators, so it can never be
+ * handed out as a feature. Everything else can be granted per user.
+ */
+export const ADMIN_ONLY_PERMISSIONS: readonly AdminPermissionName[] = ["manage_users"];
+
+export const ASSIGNABLE_ADMIN_PERMISSIONS = ADMIN_PERMISSIONS.filter(
+  (p) => !ADMIN_ONLY_PERMISSIONS.includes(p.name)
+);
+
 export const ADMIN_ROLE_NAME = "admin";
 
 /** Map CRUD resource keys → permission names */
